@@ -17,14 +17,14 @@ function google_cse_admin_settings() {
     '#title' => t('Google Custom Search Engine Name'),
     '#type' => 'textfield',
     '#default_value' => $config->get('google_cse_name'),
-    '#description' => t('Enter your <a target="_blank" href="http://www.google.com/cse/manage/all">Google CSE Name</a> (click on control panel).'),
+    '#description' => t('Enter your <a target="_blank" href="https://programmablesearchengine.google.com/controlpanel/all">Google CSE Name</a> (click on control panel).'),
   );
 
   $form['google_cse_cx'] = array(
     '#title' => t('Google Custom Search Engine ID'),
     '#type' => 'textfield',
     '#default_value' => $config->get('google_cse_cx'),
-    '#description' => t('Enter your <a target="_blank" href="http://www.google.com/cse/manage/all">Google CSE unique ID</a> (click on control panel).'),
+    '#description' => t('Enter your <a target="_blank" href="https://programmablesearchengine.google.com/controlpanel/all">Google CSE unique ID</a> (click on control panel).'),
   );
 
   $form['google_cse_results_tab'] = array(
@@ -148,7 +148,7 @@ function google_cse_admin_settings() {
       'google-hosted' => t('Google hosted'),
     ),
     '#description' => t('Set the search engine layout, as found in the Layout tab of <a target="_blank" href="@url">Custom Search settings</a>.', array(
-      '@url' => 'https://www.google.com/cse/lookandfeel/layout?cx=' . $config->get('google_cse_cx'),
+      '@url' => url('https://programmablesearchengine.google.com/controlpanel/lookandfeel', array('query' => array('cx' => $config->get('google_cse_cx')))),
     )),
   );
   if (!module_exists('search')) {
