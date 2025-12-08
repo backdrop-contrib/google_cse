@@ -1,9 +1,19 @@
 <?php
-
 /**
  * @file
  * Display a Google Custom Search Engine (CSE) on your site.
  */
+
+/**
+ * Implements hook_config_info().
+ */
+function google_cse_config_info() {
+  $prefixes['google_cse.settings'] = array(
+    'label' => t('Google CSE settings'),
+    'group' => t('Configuration'),
+  );
+  return $prefixes;
+}
 
 /**
  * Implements hook_menu().
@@ -19,8 +29,21 @@ function google_cse_menu() {
       'page arguments' => array('google_cse_admin_settings'),
       'file' => 'google_cse.admin.inc',
       'access arguments' => array('administer Google CSE'),
+      'type' => MENU_NORMAL_ITEM,
+    );
+    $items['search'] = array(
+      'title' => 'Google Search',
+      'page callback' => 'google_cse_results_page',
+      'access arguments' => array('search Google CSE'),
+      'type' => MENU_NORMAL_ITEM,
     );
   }
+  $items['search/google'] = array(
+    'title' => 'Google Search',
+    'page callback' => 'google_cse_results_page',
+    'access arguments' => array('search Google CSE'),
+    'type' => MENU_DEFAULT_LOCAL_TASK,
+  );
 
   $items['admin/config/search/export-cse'] = array(
     'title' => 'Google CSE XML',
@@ -34,19 +57,20 @@ function google_cse_menu() {
 }
 
 /**
- * Implements hook_config_info().
+ * Page callback.
  */
-function google_cse_config_info() {
-  $prefixes['google_cse.settings'] = array(
-    'label' => t('Google CSE settings'),
-    'group' => t('Configuration'),
-  );
-  return $prefixes;
+function google_cse_results_page() {
+  $js = 'https://cse.google.com/cse.js?cx=94282c8f7039244c3';
+  $options = array('attributes' => array('async' => TRUE));
+  backdrop_add_js($js, $options);
+
+  $output = '<div class="gcse-search"></div>';
+
+  return $output;
 }
 
 /**
- * @todo Please document this function.
- * @see http://drupal.org/node/1354
+ * Page callback.
  */
 function google_cse_render_xml() {
   $config = config('google_cse.settings');
