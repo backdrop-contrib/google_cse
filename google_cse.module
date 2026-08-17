@@ -156,15 +156,66 @@ function google_cse_theme($existing, $type, $theme, $path) {
 function google_cse_block_info() {
   return array(
     'google_cse' => array(
-      'info' => t('Google CSE'),
+      'info' => t('Google search box and Results'),
+      'description' => t('Google CSE search box above search results.'),
+    ),
+    'google_cse_searchbox' => array(
+      'info' => t('Google search box'),
+      'description' => t('Google CSE search box only. Redirects to /search for results.'),
     ),
   );
 }
 
 /**
+ * Implements hook_block_configure().
+ */
+function google_cse_block_configure($delta = '', $settings = array()) {
+  $form = array();
+  if ($delta == 'google_cse_form') {
+    $search_settings = !empty($settings['search'])? $settings['search'] : array();
+    $search_settings += array(
+      'label' => '',
+      'label_hide' => FALSE,
+      'placeholder' => '',
+      'button_text' => 'Search',
+    );
+
+    $form['search'] = array(
+      '#type' => 'fieldset',
+      '#title' => t('Search form settings'),
+      '#collapsible' => TRUE,
+    );
+
+    $form['search']['label'] = array(
+      '#type' => 'textfield',
+      '#title' => t('Search box label'),
+      '#default_value' => check_plain($search_settings['label']),
+    );
+    $form['search']['label_hide'] = array(
+      '#type' => 'checkbox',
+      '#title' => t('Hide the search box label'),
+      '#default_value' => $search_settings['label_hide'],
+    );
+    $form['search']['placeholder'] = array(
+      '#type' => 'textfield',
+      '#title' => t('Placeholder text'),
+      '#default_value' => check_plain(trim($search_settings['placeholder'])),
+      '#description' => t('This text will appear in the search box until text is entered.'),
+    );
+    $form['search']['button_text'] = array(
+      '#type' => 'textfield',
+      '#title' => t('Button text'),
+      '#default_value' => check_plain(trim($search_settings['button_text'])),
+      '#description' => t('Leave this field empty to hide the submit button.'),
+    );
+  }
+  return $form;
+}
+
+/**
  * Implements hook_block_view().
  */
-function google_cse_block_view($delta = '') {
+function google_cse_block_view($delta = '', $settings = array(), $contexts = array()) {
   if (user_access('search Google CSE')) {
     switch ($delta) {
       case 'google_cse':
@@ -175,9 +226,108 @@ function google_cse_block_view($delta = '') {
             '#form' => TRUE,
           ),
         );
+      case 'google_cse_searchbox':
+        $search_settings = !empty($settings['search'])? $settings['search'] : array();
+        $search_settings += array(
+          'label' => '',
+          'label_hide' => TRUE,
+          'placeholder' => '',
+          'button_text' => 'Search',
+        );
+        return array(
+          'subject' => t('Search'),
+          'content' => backdrp_get_form('google_cse_searchbox_form', $search_settings),
+        );
     }
   }
 }
+
+/**
+ * Implements hook_preprocess_block().
+ */
+function google_cse_preprocess_block(&$variables) {
+  if ($variables['block']->module == 'google_cse' && $variables['block']->delta == 'google_cse_searchbox') {
+    $variables['attributes']['role'] = 'search';
+    $variables['content_attributes']['class'][] = 'container-inline';
+  }
+}
+
+/**
+ * Form Builder: Search box.
+ */
+function google_cse_search_form() {
+  $config = config('google_cse.settings');
+
+  $form['cx'] = array(
+    '#type' => 'hidden',
+    '#value' => $config->get('google_cse_cx'),
+  );
+  $form['query'] = array(
+    '#type' => 'textfield',
+    '#title' => t('Enter your keywords'),
+    '#size' => intval($config->get('google_cse_results_searchbox_width')),
+    '#default_value' => isset($_GET['query']) ? $_GET['query'] : '',
+  );
+  $form['op'] = array(
+    '#type' => 'submit',
+    '#value' => t('Search'),
+  );
+
+  return $form;
+}
+
+/**
+ * Form builder: for the searchbox forms.
+ */
+function google_cse_searchbox_form($form, &$form_state, $search_settings) {
+  $form = backdrop_get_form('google_cse_search_form');
+
+  dpm($form);
+
+  // Show the label.
+  if (!$search_settings['label_hide']) {
+    $form['search_block_form']['#title_display'] = 'before';
+
+    // Update the label text.
+    if ($search_settings['label'] != '') {
+      $form['search_block_form']['#title'] = t(check_plain($search_settings['label']));
+    }
+  }
+
+  // Add a placeholder.
+  if ($search_settings['placeholder'] != '') {
+    $form['search_block_form']['#attributes']['placeholder'] = t(trim($search_settings['placeholder']));
+  }
+
+  // Change the button text.
+  if ($search_settings['button_text'] != 'Search') {
+    if ($search_settings['button_text'] == '') {
+      $form['actions']['submit']['#access'] = FALSE;
+    }
+    else {
+      $form['actions']['submit']['#value'] = t(check_plain(trim($search_settings['button_text'])));
+    }
+  }
+
+  $block['subject'] = t('Search');
+  $block['content'] = $form;
+
+  return $form;
+}
+
+/**
+ * Submit habdler for google_cse_searchbox_form().
+ */
+function google_cse_searchbox_form_submit($form, &$form_state) {
+  $query = array();
+  foreach ($form_state['values'] as $key => $value) {
+    if (in_array($key, array('cx', 'query'))) {
+      $query[$key] = $value;
+    }
+  }
+  backdrop_goto('search/google', array('query' => $query));
+}
+
 
 /**
  * Return the Google CSE tab title, either a setting or a translation.
@@ -242,19 +392,11 @@ function google_cse_form_search_block_form_alter(&$form, &$form_state, $form_id)
  * @see search_help()
  */
 function theme_google_cse_search_noresults() {
-  return t('<h2>Sorry, there were no results matching your enquiry.</h2>
+  return t('<h2>Sorry, there were no results matching your search.</h2>
     <ul>
     <li>Check the spelling of your keywords</li>
     <li>Try a more specific enquiry (e.g. <em>"Penny Black"</em> instead of <em>"Stamps"</em>).</em></li>
     <li>Be explicit (e.g. <em>"Second class stamp"</em> instead of <em>"Stamp"</em>).</li>
     <li>Include spaces between keywords.</li>
     </ul>');
-}
-
-/**
- * Implements hook_autoload_info().
- */
-function google_cse_autoload_info() {
-  return array(
-  );
 }
